@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dynamic meteorology simulations</title>
+<style>
+  :root{--bg:#f6f7f9;--card:#fff;--ink:#191919;--mute:#666;--line:#d6d8dc;--blue:#257de0}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:860px;margin:0 auto;padding:36px 18px 60px}
+  h1{font-size:26px;margin:0 0 6px}
+  p.lead{color:var(--mute);margin:0 0 26px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+  a.card{display:block;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 18px 16px;text-decoration:none;color:inherit;transition:border-color .15s,box-shadow .15s}
+  a.card:hover{border-color:var(--blue);box-shadow:0 2px 10px rgba(37,125,224,.15)}
+  a.card h2{font-size:18px;margin:0 0 6px;color:var(--blue)}
+  a.card p{margin:0;color:var(--mute);font-size:14px}
+  a.card .tag{display:inline-block;margin-top:10px;font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:1px 10px}
+  footer{margin-top:34px;color:var(--mute);font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Dynamic meteorology simulations</h1>
+  <p class="lead">Interactive models made while working through Fundamental Dynamics (MO4006) at Stockholm University. Open one and move the sliders.</p>
+  <div class="grid">
+    <a class="card" href="pressure-parcel.html">
+      <h2>Pressure field and air-parcel trajectory</h2>
+      <p>The idealised pressure field p(λ, φ, t) on a polar map. Change p<sub>01</sub>, p<sub>11</sub>, k, ω and α, then release a parcel with geostrophic or chosen initial wind, with optional friction and curvature terms.</p>
+      <span class="tag">Motion on a Sphere lab</span>
+    </a>
+    <a class="card" href="mountain-waves.html">
+      <h2>Mountain gravity waves</h2>
+      <p>Steady linear internal waves over a sinusoidal ridge in the x–z plane: streamlines, phase lines, group velocity and the Scorer parameter κ = N/U<sub>0</sub>.</p>
+      <span class="tag">Gravity waves</span>
+    </a>
+  </div>
+  <footer>Educational models. Simplified equations; not for forecasting.</footer>
+</div>
+</body>
+</html>

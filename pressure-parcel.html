@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pressure field and air-parcel trajectory – Motion on a Sphere</title>
+<style>
+  :root{
+    --surface:#ffffff; --bg:#f6f7f9; --ink:#191919; --ink2:#666666; --grid:#e5e5e5; --line:#d6d8dc;
+    --blue:#257de0; --orange:#f47230; --aqua:#00b894;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+  h1{font-size:20px;margin:0 0 4px}
+  .sub{color:var(--ink2);margin:0 0 16px}
+  .eq{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:16px;
+      font-family:"Cambria Math","STIX Two Math",Georgia,serif;font-size:16px;overflow-x:auto;white-space:nowrap}
+  .eq b{font-weight:600}
+  .grid{display:grid;grid-template-columns:minmax(300px,520px) 1fr;gap:16px;align-items:start}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+  .card h2{font-size:13px;margin:0 0 8px;color:var(--ink2);font-weight:600;letter-spacing:.02em}
+  canvas{display:block;width:100%}
+  #map{aspect-ratio:1/1}
+  .legend{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--ink2);margin-top:6px}
+  .legend .bar{flex:1;height:10px;border-radius:5px;border:1px solid var(--line)}
+  .ctrl{display:grid;grid-template-columns:130px 1fr 74px;gap:8px 10px;align-items:center}
+  .ctrl label{font-size:13px}
+  .ctrl .val{font-variant-numeric:tabular-nums;text-align:right;font-size:13px}
+  input[type=range]{width:100%;accent-color:var(--blue)}
+  .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  button{font:inherit;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 12px;cursor:pointer;color:var(--ink)}
+  button:hover{background:#f0f2f5}
+  button.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+  button.primary:hover{background:#1d68bd}
+  .charts{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+  @media(max-width:1020px){.charts{grid-template-columns:1fr}}
+  .chart canvas{aspect-ratio:16/10}
+  .chart.wide{grid-column:1/-1}
+  .read{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px 16px;margin-top:12px;font-size:13px}
+  .read div{background:var(--bg);border-radius:8px;padding:8px 10px}
+  .read span{display:block;color:var(--ink2);font-size:11px}
+  .notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-top:16px}
+  .note{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:8px;padding:10px 12px;font-size:13px}
+  .note b{display:block;margin-bottom:2px}
+  .sep{grid-column:1/-1;border-top:1px solid var(--line);margin:4px 0 0;padding-top:8px;font-size:12px;color:var(--ink2);font-weight:600;letter-spacing:.02em}
+  .chk{display:flex;align-items:center;gap:8px;grid-column:1/-1;font-size:13px}
+  .chk input{accent-color:var(--blue)}
+  .wide{grid-column:1/-1}
+  .key{display:inline-block;width:18px;height:0;border-top:3px solid;vertical-align:middle;margin-right:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a href="index.html" style="font-size:13px;color:#666;text-decoration:none">← All simulations</a>
+  <h1>Pressure field and air-parcel trajectory</h1>
+  <p class="sub">Northern Hemisphere seen from above the pole (equator at the edge, longitude 0° at the bottom, east counter-clockwise). Change the pressure field, then release an air parcel with a chosen initial wind and follow it for up to 50 days, with or without friction and curvature terms.</p>
+
+  <div class="eq"><i>p</i>(λ, φ, <i>t</i>) = <i>p</i><sub>00</sub> − <b><i>p</i><sub>01</sub></b> cos φ − <b><i>p</i><sub>11</sub></b> · <b>cos φ sin²φ</b> · sin(<b><i>k</i></b>λ − <b>ω</b><i>t</i> + <b>α</b>) &nbsp;&nbsp;&nbsp; <span style="font-family:system-ui;font-size:12px;color:#666">p<sub>00</sub> = 101.3 kPa</span></div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>PRESSURE MAP [hPa] – contours every 15 hPa</h2>
+      <canvas id="map" width="520" height="520"></canvas>
+      <div class="legend"><span>880</span><div class="bar" id="cbar"></div><span>1050</span></div>
+      <div class="legend" style="gap:14px;flex-wrap:wrap"><span><span class="key" style="border-color:#d11a1a"></span>air parcel</span><span><span class="key" style="border-color:#555;border-top-style:dashed"></span>reference (Γ = 0, no curvature)</span><span><span class="key" style="border-color:#f47230"></span>latitude inspected below</span></div>
+    </div>
+
+    <div>
+      <div class="card">
+        <h2>PARAMETERS</h2>
+        <div class="ctrl">
+          <label for="p01">p<sub>01</sub> pole–equator difference</label><input id="p01" type="range" min="0" max="15" step="0.5" value="10"><span class="val" id="v_p01"></span>
+          <label for="p11">p<sub>11</sub> wave amplitude</label><input id="p11" type="range" min="0" max="20" step="0.5" value="5"><span class="val" id="v_p11"></span>
+          <label for="k">k  wavenumber</label><input id="k" type="range" min="1" max="10" step="1" value="5"><span class="val" id="v_k"></span>
+          <label for="w">ω  frequency</label><input id="w" type="range" min="-2" max="2" step="0.1" value="0.6"><span class="val" id="v_w"></span>
+          <label for="alpha">α  phase</label><input id="alpha" type="range" min="-180" max="180" step="5" value="0"><span class="val" id="v_alpha"></span>
+          <label for="lat">latitude to inspect</label><input id="lat" type="range" min="5" max="85" step="1" value="55"><span class="val" id="v_lat"></span>
+          <label for="t">time t</label><input id="t" type="range" min="0" max="5" step="0.05" value="0"><span class="val" id="v_t"></span>
+
+          <div class="sep">AIR PARCEL</div>
+          <label for="lat0">start latitude</label><input id="lat0" type="range" min="5" max="89" step="1" value="45"><span class="val" id="v_lat0"></span>
+          <label for="lon0">start longitude</label><input id="lon0" type="range" min="0" max="355" step="5" value="0"><span class="val" id="v_lon0"></span>
+          <label class="chk"><input id="geo" type="checkbox" checked> Geostrophic initial wind (u₀, v₀ computed from the pressure field at t = 0)</label>
+          <label for="u0">initial u₀ (east)</label><input id="u0" type="range" min="-30" max="30" step="0.5" value="0"><span class="val" id="v_u0"></span>
+          <label for="v0">initial v₀ (north)</label><input id="v0" type="range" min="-30" max="30" step="0.5" value="0"><span class="val" id="v_v0"></span>
+          <label for="G">friction Γ</label><input id="G" type="range" min="0" max="10" step="0.5" value="0"><span class="val" id="v_G"></span>
+          <label class="chk"><input id="curv" type="checkbox"> Include curvature terms (uv tan φ / a, −u² tan φ / a)</label>
+          <label class="chk"><input id="ref" type="checkbox" checked> Show reference path without friction and curvature (grey dashed)</label>
+          <label for="dur">simulation length</label><input id="dur" type="range" min="1" max="50" step="1" value="5"><span class="val" id="v_dur"></span>
+        </div>
+        <div class="row">
+          <button class="primary" id="play">▶ Play</button>
+          <button id="pre_lab">Lab setting (ω = 0)</button>
+          <button id="pre_sym">Zonally symmetric (p₁₁ = 0)</button>
+          <button id="pre_move">Moving wave</button>
+          <button id="pre_fric">Friction, 50 days</button>
+          <button id="pre_curv">Curvature at 88°N</button>
+        </div>
+        <div class="read" id="read"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="charts">
+    <div class="card chart"><h2>PRESSURE ALONG THE ORANGE RING (deviation from zonal mean, hPa)</h2>
+      <canvas id="c_lon"></canvas>
+      <div class="legend" style="gap:14px"><span><span class="key" style="border-color:#257de0"></span>now</span><span><span class="key" style="border-color:#8a8a8a;border-top-style:dashed"></span>reference: t = 0, α = 0</span><span>▼ = pressure maxima (ridges)</span></div>
+    </div>
+    <div class="card chart"><h2>LATITUDE DEPENDENCE OF THE WAVE AMPLITUDE: p<sub>11</sub> · p<sub>φ</sub>(φ)</h2>
+      <canvas id="c_lat"></canvas>
+      <div class="legend"><span>p<sub>φ</sub> = cos φ sin²φ is zero at the equator and at the pole</span></div>
+    </div>
+    <div class="card chart wide"><h2>AIR PARCEL: WIND COMPONENTS AND SPEED VERSUS TIME</h2>
+      <canvas id="c_wind" style="aspect-ratio:16/5"></canvas>
+      <div class="legend" style="gap:14px"><span><span class="key" style="border-color:#257de0"></span>u (east)</span><span><span class="key" style="border-color:#f47230"></span>v (north)</span><span><span class="key" style="border-color:#191919;border-top-style:dashed"></span>speed</span><span><span class="key" style="border-color:#d11a1a"></span>current time</span></div>
+    </div>
+  </div>
+
+  <div class="notes">
+    <div class="note"><b>p₁₁ – amplitude</b>How strong the east–west pressure variations are (kPa). p₁₁ = 0 gives straight circular isobars.</div>
+    <div class="note" style="border-left-color:#f47230"><b>p<sub>φ</sub> – where the waves live</b>Multiplies p₁₁ so the amplitude depends on latitude: no waves at the equator or the pole, strongest in mid-latitudes.</div>
+    <div class="note" style="border-left-color:#00b894"><b>k – wavenumber</b>Number of high/low pairs around a latitude circle. Wavelength = 2π a cos φ / k.</div>
+    <div class="note" style="border-left-color:#6a4ce2"><b>ω – frequency</b>How fast the pattern moves. ω = 0 is stationary. The phase speed is ω/k, towards the east for ω &gt; 0.</div>
+    <div class="note" style="border-left-color:#d11a1a"><b>Air parcel</b>Solves du/dt, dv/dt for a parcel in this given pressure field (Coriolis and pressure-gradient terms always on; friction −Γu, −Γv and curvature terms optional), with dλ/dt = u/(a cos φ) and dφ/dt = v/a.</div>
+    <div class="note" style="border-left-color:#ee7fac"><b>α – phase</b>A fixed shift of the whole pattern in longitude (α/k), with no change of shape, amplitude or speed.</div>
+  </div>
+</div>
+
+<script>
+(function(){
+const a=6.371e6, p00=101.3, Om=7.292e-5, rho=1.29, D2R=Math.PI/180;
+const S={p01:10,p11:5,k:5,w:0.6,alpha:0,lat:55,t:0,playing:false,
+         lat0:45,lon0:0,geo:true,u0:0,v0:0,G:0,curv:false,ref:true,dur:5};
+const $=id=>document.getElementById(id);
+let traj=null, ref=null, clamped=false;
+
+/* ---------- pressure ---------- */
+function pk(phi,lam,t){const c=Math.cos(phi),s=Math.sin(phi);
+  return p00 - S.p01*c - S.p11*c*s*s*Math.sin(S.k*lam - S.w*t + S.alpha*D2R);}
+
+/* ---------- geostrophic wind at (lam,phi,t) ---------- */
+function geostrophic(lam,phi,tsec){
+  const c=Math.cos(phi), s=Math.sin(phi), th=S.k*lam - (S.w/86400)*tsec + S.alpha*D2R;
+  const P01=S.p01*1000, P11=S.p11*1000, f=2*Om*s;
+  const dpdlam=-P11*c*s*s*S.k*Math.cos(th);
+  const dpdphi=P01*s - P11*(2*s*c*c - s*s*s)*Math.sin(th);
+  return {u:-dpdphi/(rho*f*a), v:dpdlam/(rho*f*a*c)};
+}
+
+/* ---------- parcel equations (lab model, w = 0) ---------- */
+function deriv(tsec,y,G,curv){
+  const lam=y[0], phi=y[1], u=y[2], v=y[3];
+  const c=Math.max(Math.cos(phi),0.01), s=Math.sin(phi), tn=s/c;
+  const th=S.k*lam - (S.w/86400)*tsec + S.alpha*D2R, P01=S.p01*1000, P11=S.p11*1000;
+  const dpdlam=-P11*c*s*s*S.k*Math.cos(th);
+  const dpdphi=P01*s - P11*(2*s*c*c - s*s*s)*Math.sin(th);
+  const K=curv?1:0;
+  return [u/(a*c), v/a,
+    K*u*v*tn/a + 2*Om*v*s - dpdlam/(rho*a*c) - G*u,
+    -K*u*u*tn/a - 2*Om*u*s - dpdphi/(rho*a) - G*v];
+}
+const DT=120, SAMP=15; // step 120 s, store every 30 min
+function integrate(G,curv){
+  const n=Math.round(S.dur*86400/DT);
+  let y=[S.lon0*D2R,S.lat0*D2R,S.u0,S.v0], t=0, hit=false;
+  const o={lam:[y[0]],phi:[y[1]],u:[y[2]],v:[y[3]]};
+  const lo=0.5*D2R, hi=89.9*D2R;
+  for(let i=1;i<=n;i++){
+    const k1=deriv(t,y,G,curv);
+    const k2=deriv(t+DT/2,y.map((q,j)=>q+DT/2*k1[j]),G,curv);
+    const k3=deriv(t+DT/2,y.map((q,j)=>q+DT/2*k2[j]),G,curv);
+    const k4=deriv(t+DT,y.map((q,j)=>q+DT*k3[j]),G,curv);
+    y=y.map((q,j)=>q+DT/6*(k1[j]+2*k2[j]+2*k3[j]+k4[j])); t+=DT;
+    if(y[1]>hi){y[1]=hi;hit=true;} if(y[1]<lo){y[1]=lo;hit=true;}
+    if(i%SAMP===0||i===n){o.lam.push(y[0]);o.phi.push(y[1]);o.u.push(y[2]);o.v.push(y[3]);}
+  }
+  o.dtS=DT*SAMP; o.hit=hit; o.n=o.lam.length;
+  return o;
+}
+function at(o,tdays){ // interpolate at time (days)
+  const x=Math.min(Math.max(tdays*86400/o.dtS,0),o.n-1), i=Math.min(Math.floor(x),o.n-2), f=x-i;
+  const L=(arr)=>arr[i]+(arr[i+1]-arr[i])*f;
+  return {lam:L(o.lam),phi:L(o.phi),u:L(o.u),v:L(o.v)};
+}
+function recompute(){
+  if(S.geo){const g=geostrophic(S.lon0*D2R,S.lat0*D2R,0);S.u0=g.u;S.v0=g.v;
+    $('u0').value=Math.max(-30,Math.min(30,g.u));$('v0').value=Math.max(-30,Math.min(30,g.v));}
+  traj=integrate(S.G*1e-6,S.curv);
+  ref=(S.ref&&(S.G>0||S.curv))?integrate(0,false):null;
+}
+
+/* ---------- map ---------- */
+const map=$('map'), mctx=map.getContext('2d');
+const N=520, M=38, R=N/2-M, cx=N/2, cy=N/2;
+map.width=N; map.height=N;
+const phiA=new Float32Array(N*N), lamA=new Float32Array(N*N), inside=new Uint8Array(N*N);
+const cosA=new Float32Array(N*N), pphiA=new Float32Array(N*N);
+for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+  const dx=x-cx, dy=y-cy, r=Math.hypot(dx,dy), i=y*N+x;
+  if(r<=R){inside[i]=1; const phi=(Math.PI/2)*(1-r/R); phiA[i]=phi; lamA[i]=Math.atan2(dx,dy);
+    const c=Math.cos(phi), s=Math.sin(phi); cosA[i]=c; pphiA[i]=c*s*s;}
+}
+const LMIN=58, NB=12;
+function lerp(a,b,t){return a+(b-a)*t}
+const c0=[232,241,252], c1=[10,52,120];
+const palette=[]; for(let b=0;b<NB;b++){const t=b/(NB-1); palette.push([0,1,2].map(j=>Math.round(lerp(c0[j],c1[j],t))));}
+$('cbar').style.background='linear-gradient(90deg,'+palette.map(c=>`rgb(${c})`).join(',')+')';
+const img=mctx.createImageData(N,N), L=new Int16Array(N*N);
+const mx=(lam,phi)=>cx+R*(90-phi/D2R)/90*Math.sin(lam), my=(lam,phi)=>cy+R*(90-phi/D2R)/90*Math.cos(lam);
+
+function drawPath(o,col,dash,lw,tmax){
+  mctx.beginPath();mctx.strokeStyle=col;mctx.lineWidth=lw;mctx.setLineDash(dash);mctx.lineJoin='round';
+  const nmax=Math.min(o.n-1,Math.floor(tmax*86400/o.dtS));
+  for(let i=0;i<=nmax;i++){const px=mx(o.lam[i],o.phi[i]),py=my(o.lam[i],o.phi[i]);i?mctx.lineTo(px,py):mctx.moveTo(px,py);}
+  if(nmax<o.n-1){const q=at(o,tmax);mctx.lineTo(mx(q.lam,q.phi),my(q.lam,q.phi));}
+  mctx.stroke();mctx.setLineDash([]);
+}
+function dot(px,py,col,r){mctx.fillStyle=col;mctx.strokeStyle='#fff';mctx.lineWidth=2;mctx.beginPath();mctx.arc(px,py,r,0,2*Math.PI);mctx.fill();mctx.stroke();}
+function tag(txt,px,py){mctx.font='bold 12px system-ui,sans-serif';mctx.textAlign='left';mctx.textBaseline='middle';
+  mctx.lineWidth=3;mctx.strokeStyle='rgba(255,255,255,.9)';mctx.strokeText(txt,px+9,py-9);mctx.fillStyle='#d11a1a';mctx.fillText(txt,px+9,py-9);}
+
+function drawMap(){
+  const d=img.data, ph=-(S.w*S.t)+S.alpha*D2R, kk=S.k;
+  for(let i=0;i<N*N;i++){
+    if(!inside[i]){d[4*i]=d[4*i+1]=d[4*i+2]=255;d[4*i+3]=0;L[i]=-999;continue;}
+    const p=10*(p00 - S.p01*cosA[i] - S.p11*pphiA[i]*Math.sin(kk*lamA[i]+ph));
+    const lev=Math.floor(p/15); L[i]=lev;
+    let b=lev-LMIN; b=b<0?0:(b>=NB?NB-1:b);
+    const c=palette[b]; d[4*i]=c[0];d[4*i+1]=c[1];d[4*i+2]=c[2];d[4*i+3]=255;
+  }
+  for(let y=0;y<N-1;y++)for(let x=0;x<N-1;x++){
+    const i=y*N+x, l=L[i]; if(l===-999)continue;
+    const r=L[i+1], b=L[i+N];
+    if((r!==-999&&r!==l)||(b!==-999&&b!==l)){d[4*i]=20;d[4*i+1]=30;d[4*i+2]=60;d[4*i+3]=255;}
+  }
+  mctx.clearRect(0,0,N,N); mctx.putImageData(img,0,0);
+  mctx.save();
+  mctx.setLineDash([4,4]); mctx.lineWidth=1; mctx.strokeStyle='rgba(0,0,0,.45)';
+  [30,60].forEach(la=>{mctx.beginPath();mctx.arc(cx,cy,R*(90-la)/90,0,2*Math.PI);mctx.stroke();});
+  for(let lo=0;lo<360;lo+=45){const l=lo*D2R;mctx.beginPath();mctx.moveTo(cx,cy);mctx.lineTo(cx+R*Math.sin(l),cy+R*Math.cos(l));mctx.stroke();}
+  mctx.setLineDash([]);
+  mctx.strokeStyle='#191919';mctx.lineWidth=1.2;mctx.beginPath();mctx.arc(cx,cy,R,0,2*Math.PI);mctx.stroke();
+  mctx.strokeStyle='#f47230';mctx.lineWidth=2.2;mctx.globalAlpha=.9;mctx.beginPath();mctx.arc(cx,cy,R*(90-S.lat)/90,0,2*Math.PI);mctx.stroke();mctx.globalAlpha=1;
+  mctx.fillStyle='#444';mctx.font='12px system-ui,sans-serif';mctx.textAlign='center';mctx.textBaseline='middle';
+  mctx.fillText('0°',cx,cy+R+16);mctx.fillText('90°E',cx+R+20,cy);
+  mctx.fillText('180°',cx,cy-R-16);mctx.fillText('90°W',cx-R-20,cy);
+  mctx.textAlign='left';mctx.fillStyle='#191919';
+  mctx.fillText('30°N',cx-R*60/90+4,cy-8);mctx.fillText('60°N',cx-R*30/90+4,cy-8);
+  // parcel paths
+  if(ref){drawPath(ref,'#555',[6,4],2,S.dur);}
+  drawPath(traj,'#d11a1a',[],3,S.t);
+  dot(mx(traj.lam[0],traj.phi[0]),my(traj.lam[0],traj.phi[0]),'#d11a1a',6);
+  tag('t = 0',mx(traj.lam[0],traj.phi[0]),my(traj.lam[0],traj.phi[0]));
+  const q=at(traj,S.t); dot(mx(q.lam,q.phi),my(q.lam,q.phi),'#d11a1a',7);
+  if(S.t>0.02)tag('t = '+S.t.toFixed(1)+' d',mx(q.lam,q.phi),my(q.lam,q.phi));
+  mctx.restore();
+}
+
+/* ---------- chart helpers ---------- */
+function setup(cv){const dpr=window.devicePixelRatio||1;const w=cv.clientWidth,h=cv.clientHeight;
+  if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);}
+  const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);return {c,w,h};}
+function axes(o,cfg){
+  const {c,w,h}=o, L=46,Rr=12,T=10,B=34;
+  const X=x=>L+(x-cfg.x0)/(cfg.x1-cfg.x0)*(w-L-Rr), Y=y=>T+(1-(y-cfg.y0)/(cfg.y1-cfg.y0))*(h-T-B);
+  c.font='11px system-ui,sans-serif';c.fillStyle='#666';c.strokeStyle='#e5e5e5';c.lineWidth=1;
+  c.textAlign='center';c.textBaseline='top';
+  cfg.xt.forEach(v=>{c.beginPath();c.moveTo(X(v),T);c.lineTo(X(v),h-B);c.stroke();c.fillText(cfg.xf?cfg.xf(v):v,X(v),h-B+5);});
+  c.textAlign='right';c.textBaseline='middle';
+  cfg.yt.forEach(v=>{c.beginPath();c.moveTo(L,Y(v));c.lineTo(w-Rr,Y(v));c.stroke();c.fillText(cfg.yf?cfg.yf(v):v,L-6,Y(v));});
+  c.strokeStyle='#191919';c.lineWidth=1;c.beginPath();c.moveTo(L,T);c.lineTo(L,h-B);c.lineTo(w-Rr,h-B);c.stroke();
+  c.fillStyle='#444';c.textAlign='center';c.textBaseline='bottom';c.fillText(cfg.xl,(L+w-Rr)/2,h-2);
+  c.save();c.translate(12,(T+h-B)/2);c.rotate(-Math.PI/2);c.textBaseline='middle';c.fillText(cfg.yl,0,0);c.restore();
+  return {X,Y,L,Rr,T,B,w,h};
+}
+
+function drawLon(){
+  const o=setup($('c_lon')), phi=S.lat*D2R, cA=Math.cos(phi)*Math.pow(Math.sin(phi),2);
+  const amp=S.p11*cA*10;
+  const ax=axes(o,{x0:0,x1:360,y0:-80,y1:80,xt:[0,90,180,270,360],yt:[-80,-40,0,40,80],xl:'longitude λ [°]',yl:'p − zonal mean [hPa]',xf:v=>v+'°'});
+  const c=o.c;
+  function curve(t,al,col,dash,lw){
+    c.beginPath();c.strokeStyle=col;c.lineWidth=lw;c.setLineDash(dash);
+    for(let i=0;i<=360;i++){const lam=i*D2R,y=-amp*Math.sin(S.k*lam-S.w*t+al*D2R);
+      const px=ax.X(i),py=ax.Y(y);i?c.lineTo(px,py):c.moveTo(px,py);}
+    c.stroke();c.setLineDash([]);
+  }
+  curve(0,0,'#8a8a8a',[5,4],1.5);
+  curve(S.t,S.alpha,'#257de0',[],2.4);
+  c.fillStyle='#f47230';
+  for(let n=-30;n<=30;n++){
+    const lam=((-Math.PI/2+2*Math.PI*n)+S.w*S.t-S.alpha*D2R)/S.k/D2R;
+    if(lam>=0&&lam<=360&&amp>0){const px=ax.X(lam),py=ax.Y(amp);c.beginPath();c.moveTo(px-5,py-9);c.lineTo(px+5,py-9);c.lineTo(px,py-1);c.closePath();c.fill();}
+  }
+}
+function drawLat(){
+  const o=setup($('c_lat')), c=o.c;
+  const ax=axes(o,{x0:0,x1:90,y0:0,y1:8,xt:[0,15,30,45,60,75,90],yt:[0,2,4,6,8],xl:'latitude φ [°]',yl:'wave amplitude [kPa]',xf:v=>v+'°'});
+  c.beginPath();c.strokeStyle='#00b894';c.lineWidth=2.4;
+  for(let d=0;d<=90;d+=0.5){const p=d*D2R,y=S.p11*Math.cos(p)*Math.pow(Math.sin(p),2);const px=ax.X(d),py=ax.Y(y);d?c.lineTo(px,py):c.moveTo(px,py);}
+  c.stroke();
+  const phim=Math.atan(Math.SQRT2)/D2R, pmax=Math.cos(phim*D2R)*Math.pow(Math.sin(phim*D2R),2)*S.p11;
+  c.setLineDash([4,4]);c.strokeStyle='#8a8a8a';c.lineWidth=1;c.beginPath();c.moveTo(ax.X(phim),ax.Y(0));c.lineTo(ax.X(phim),ax.Y(pmax));c.stroke();c.setLineDash([]);
+  c.fillStyle='#191919';c.font='11px system-ui,sans-serif';c.textAlign='left';c.textBaseline='bottom';
+  c.fillText('max at φ ≈ '+phim.toFixed(1)+'° (tan φ = √2)',ax.X(phim)+6,ax.Y(pmax)-4);
+  const p=S.lat*D2R,y=S.p11*Math.cos(p)*Math.pow(Math.sin(p),2);
+  c.fillStyle='#f47230';c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.arc(ax.X(S.lat),ax.Y(y),6,0,2*Math.PI);c.fill();c.stroke();
+}
+function niceMax(x){const e=Math.pow(10,Math.floor(Math.log10(x))),m=x/e;return (m<=1?1:m<=2?2:m<=5?5:10)*e;}
+function drawWind(){
+  const o=setup($('c_wind'));
+  const spd=i=>Math.hypot(traj.u[i],traj.v[i]);
+  let mxv=1; for(let i=0;i<traj.n;i++)mxv=Math.max(mxv,Math.abs(traj.u[i]),Math.abs(traj.v[i]),spd(i));
+  const Y=niceMax(mxv*1.05), step=S.dur<=5?1:S.dur<=10?2:S.dur<=20?5:10;
+  const xt=[];for(let v=0;v<=S.dur+1e-9;v+=step)xt.push(v);
+  const ax=axes(o,{x0:0,x1:S.dur,y0:-Y,y1:Y,xt,yt:[-Y,-Y/2,0,Y/2,Y],yf:v=>+v.toFixed(1),xl:'time [days]',yl:'wind [m/s]'});
+  const c=o.c;
+  function line(arr,col,dash,lw){c.beginPath();c.strokeStyle=col;c.lineWidth=lw;c.setLineDash(dash);
+    for(let i=0;i<traj.n;i++){const px=ax.X(i*traj.dtS/86400),py=ax.Y(arr(i));i?c.lineTo(px,py):c.moveTo(px,py);}c.stroke();c.setLineDash([]);}
+  line(i=>traj.u[i],'#257de0',[],2.2); line(i=>traj.v[i],'#f47230',[],2.2); line(spd,'#191919',[5,3],1.8);
+  c.strokeStyle='#d11a1a';c.lineWidth=1.2;c.beginPath();c.moveTo(ax.X(S.t),ax.T);c.lineTo(ax.X(S.t),ax.h-ax.B);c.stroke();
+}
+
+/* ---------- readouts & controls ---------- */
+function fmt(x,d){return (Math.abs(x)<1e-12?0:x).toFixed(d)}
+function readouts(){
+  const phi=S.lat*D2R, circ=2*Math.PI*a*Math.cos(phi)/1000, Lk=circ/S.k, wd=S.w;
+  const T=Math.abs(wd)>1e-9?(2*Math.PI/Math.abs(wd)).toFixed(1)+' days':'∞ (stationary)';
+  const degday=wd/S.k/D2R, ms=wd/S.k*a*Math.cos(phi)/86400, dir=wd>0?'eastward':(wd<0?'westward':'—'), sh=-S.alpha/S.k;
+  const q=at(traj,S.t), e=at(traj,S.dur), sp0=Math.hypot(traj.u[0],traj.v[0]), spE=Math.hypot(e.u,e.v);
+  const f0=2*Om*Math.sin(S.lat0*D2R), Tin=2*Math.PI/f0/3600;
+  // distance travelled along path
+  let dist=0; for(let i=1;i<traj.n;i++){const p0=traj.phi[i-1],p1=traj.phi[i],dl=traj.lam[i]-traj.lam[i-1];
+    const dx=a*Math.cos((p0+p1)/2)*dl, dy=a*(p1-p0); dist+=Math.hypot(dx,dy);}
+  let h='';
+  h+=`<div><span>FIELD · wavelength at φ = ${S.lat}°</span>${fmt(Lk,0)} km</div>`;
+  h+=`<div><span>FIELD · amplitude at φ = ${S.lat}°</span>${fmt(S.p11*Math.cos(phi)*Math.pow(Math.sin(phi),2)*10,1)} hPa</div>`;
+  h+=`<div><span>FIELD · period 2π/|ω|</span>${T}</div>`;
+  h+=`<div><span>FIELD · phase speed ω/k (${dir})</span>${fmt(Math.abs(degday),1)}°/day ≈ ${fmt(Math.abs(ms),1)} m/s</div>`;
+  h+=`<div><span>FIELD · pattern shift from α (α/k)</span>${fmt(Math.abs(sh),1)}° ${S.alpha===0?'':(sh<0?'west':'east')}</div>`;
+  h+=`<div><span>PARCEL · initial wind (${S.geo?'geostrophic':'chosen'})</span>u₀ = ${fmt(S.u0,2)}, v₀ = ${fmt(S.v0,2)} m/s</div>`;
+  h+=`<div><span>PARCEL · speed, start → end</span>${fmt(sp0,2)} → ${fmt(spE,2)} m/s</div>`;
+  h+=`<div><span>PARCEL · position at t = ${S.t.toFixed(1)} d</span>${fmt(q.phi/D2R,1)}°N, ${fmt(((q.lam/D2R)%360+360)%360,1)}°E</div>`;
+  h+=`<div><span>PARCEL · path length in ${S.dur} d</span>${fmt(dist/1000,0)} km</div>`;
+  h+=`<div><span>inertial period 2π/f at start latitude</span>${fmt(Tin,1)} h</div>`;
+  if(S.G>0)h+=`<div><span>friction e-folding time 1/Γ</span>${fmt(1/(S.G*1e-6)/86400,1)} days</div>`;
+  if(traj.hit)h+=`<div style="grid-column:1/-1;color:#b3261e">The parcel reached the edge of the plotted hemisphere (equator or pole) and was stopped there.</div>`;
+  $('read').innerHTML=h;
+}
+function labels(){
+  $('v_p01').textContent=S.p01.toFixed(1)+' kPa';$('v_p11').textContent=S.p11.toFixed(1)+' kPa';
+  $('v_k').textContent=S.k;$('v_w').textContent=S.w.toFixed(1)+' rad/d';$('v_alpha').textContent=S.alpha+'°';
+  $('v_lat').textContent=S.lat+'°';$('v_t').textContent=S.t.toFixed(1)+' d';
+  $('v_lat0').textContent=S.lat0+'°N';$('v_lon0').textContent=S.lon0+'°E';
+  $('v_u0').textContent=S.u0.toFixed(2)+' m/s';$('v_v0').textContent=S.v0.toFixed(2)+' m/s';
+  $('v_G').textContent=S.G.toFixed(1)+'e-6 s⁻¹';$('v_dur').textContent=S.dur+' d';
+  $('u0').disabled=$('v0').disabled=S.geo;
+}
+function render(){labels();readouts();drawMap();drawLon();drawLat();drawWind();}
+function full(){recompute();render();}
+function bind(id,key,conv,heavy){const el=$(id);el.addEventListener('input',()=>{S[key]=conv(el.value);heavy?full():render();});}
+const H=true;
+bind('p01','p01',parseFloat,H);bind('p11','p11',parseFloat,H);bind('k','k',v=>parseInt(v,10),H);
+bind('w','w',parseFloat,H);bind('alpha','alpha',parseFloat,H);bind('lat','lat',parseFloat);bind('t','t',parseFloat);
+bind('lat0','lat0',parseFloat,H);bind('lon0','lon0',parseFloat,H);bind('u0','u0',parseFloat,H);bind('v0','v0',parseFloat,H);
+bind('G','G',parseFloat,H);
+$('geo').onchange=e=>{S.geo=e.target.checked;full();};
+$('curv').onchange=e=>{S.curv=e.target.checked;full();};
+$('ref').onchange=e=>{S.ref=e.target.checked;full();};
+$('dur').addEventListener('input',()=>{S.dur=parseInt($('dur').value,10);$('t').max=S.dur;if(S.t>S.dur){S.t=S.dur;$('t').value=S.t;}full();});
+function setAll(v){Object.assign(S,v);
+  ['p01','p11','k','w','alpha','lat','t','lat0','lon0','u0','v0','G','dur'].forEach(k=>{$(k).value=S[k]});
+  $('geo').checked=S.geo;$('curv').checked=S.curv;$('ref').checked=S.ref;$('t').max=S.dur;
+  if(S.t>S.dur){S.t=S.dur;$('t').value=S.t;} full();}
+const base={geo:true,G:0,curv:false,lon0:0,t:0,playing:false};
+$('pre_lab').onclick=()=>setAll({...base,p01:10,p11:3,k:5,w:0,alpha:0,lat:45,lat0:45,dur:5});
+$('pre_sym').onclick=()=>setAll({...base,p01:10,p11:0,k:5,w:0,alpha:0,lat:45,lat0:45,dur:5});
+$('pre_move').onclick=()=>setAll({...base,p01:10,p11:8,k:5,w:0.8,alpha:0,lat:55,lat0:55,dur:10});
+$('pre_fric').onclick=()=>setAll({...base,p01:10,p11:0,k:5,w:0,alpha:0,lat:45,lat0:45,G:1,dur:50});
+$('pre_curv').onclick=()=>setAll({...base,p01:10,p11:0,k:5,w:0,alpha:0,lat:88,lat0:88,curv:true,dur:5});
+$('play').onclick=()=>{S.playing=!S.playing;$('play').textContent=S.playing?'❚❚ Pause':'▶ Play';last=null;if(S.playing){if(S.t>=S.dur-1e-6){S.t=0;}requestAnimationFrame(tick);}};
+let last=null;
+function tick(ts){
+  if(!S.playing)return;
+  if(last!==null){S.t+=(ts-last)/1000*Math.max(0.5,S.dur/15); if(S.t>S.dur)S.t=0; $('t').value=S.t;}
+  last=ts;render();requestAnimationFrame(tick);
+}
+window.addEventListener('resize',()=>{drawLon();drawLat();drawWind();});
+$('t').max=S.dur;
+full();
+})();
+</script>
+</body>
+</html>

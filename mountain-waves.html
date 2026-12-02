@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mountain gravity waves over a sinusoidal ridge (x–z)</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --ink:#1b2430; --mute:#5d6877; --rule:#dfe3ea;
+    --sky:#eef3fb; --line:#2563c9; --mtn:#8a7a66; --accent:#d9480f; --crest:#7a3fc2; --cg:#0b7a53;
+    --up:214,96,40; --down:40,110,214;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#14181f; --card:#1b212b; --ink:#e6eaf0; --mute:#9aa5b5; --rule:#2c3543;
+      --sky:#18202c; --line:#7fb0ff; --mtn:#6f6454; --accent:#ff9f6b; --crest:#c9a0ff; --cg:#4fd6a0;
+      --up:236,130,70; --down:70,140,240;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:12px}
+  h1{font-size:18px;margin:4px 0 2px}
+  .sub{color:var(--mute);font-size:13px;margin:0 0 10px}
+  .card{background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:10px;margin-bottom:12px}
+  canvas{width:100%;display:block;border-radius:8px;background:var(--sky)}
+  .controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px 18px}
+  .ctl label{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+  .ctl label b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+  input[type=range]{width:100%;margin:4px 0 0}
+  .toggles{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:12px;font-size:14px}
+  .toggles label{display:flex;align-items:center;gap:6px;cursor:pointer}
+  .btns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  button{font:inherit;font-size:14px;padding:7px 12px;border-radius:8px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+  button.on{background:var(--line);color:#fff;border-color:var(--line)}
+  .read{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px 14px;font-size:13px}
+  .read div span{display:block;color:var(--mute);font-size:12px}
+  .read div b{font-variant-numeric:tabular-nums}
+  .warn{color:var(--accent);font-size:13px;margin-top:8px;min-height:18px}
+  .eq{font-family:"Cambria Math","STIX Two Math",Georgia,serif;font-size:16px;margin:6px 0;padding:6px 10px;background:var(--bg);border-radius:8px;overflow-x:auto;white-space:nowrap}
+  .eq small{font-family:system-ui,sans-serif;font-size:12px;color:var(--mute);margin-left:10px}
+  h2{font-size:14px;margin:10px 0 4px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+  ul{margin:6px 0 0 18px;padding:0;font-size:14px}
+  li{margin:3px 0}
+  .legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--mute);margin-top:6px}
+  .legend i{display:inline-block;width:18px;height:0;border-top:2px solid;vertical-align:middle;margin-right:4px}
+  .back{font-size:13px;color:var(--mute);text-decoration:none}
+  .back:hover{color:var(--line)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="index.html">← All simulations</a>
+  <h1>Gravity waves over a sinusoidal mountain</h1>
+  <p class="sub">Linear, steady, Boussinesq internal waves in the x–z plane. Uniform wind U₀ and constant N.</p>
+
+  <div class="card">
+    <canvas id="cv"></canvas>
+    <div class="legend">
+      <span><i style="border-color:var(--line)"></i>streamlines</span>
+      <span><i style="border-color:var(--crest);border-top-style:dashed"></i>phase lines (ζ crests)</span>
+      <span><i style="border-color:var(--cg)"></i>group velocity c<sub>g</sub> / energy path</span>
+      <span>shading: w′ (orange up, blue down)</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="controls">
+      <div class="ctl"><label>Wind U₀ <b id="vU"></b></label><input id="U" type="range" min="1" max="30" step="0.5" value="10"></div>
+      <div class="ctl"><label>Mountain wavenumber k₀ <b id="vk"></b></label><input id="k" type="range" min="0.1" max="3" step="0.01" value="0.5"></div>
+      <div class="ctl"><label>κ = N/U₀ (Scorer parameter) <b id="vK"></b></label><input id="K" type="range" min="0.2" max="3" step="0.01" value="1"></div>
+      <div class="ctl"><label>Mountain height h₀ <b id="vh"></b></label><input id="h" type="range" min="0.02" max="1.5" step="0.01" value="0.3"></div>
+      <div class="ctl"><label>Phase φ <b id="vp"></b></label><input id="p" type="range" min="0" max="6.2832" step="0.01" value="0"></div>
+      <div class="ctl"><label>Animation speed <b id="vs"></b></label><input id="s" type="range" min="0" max="3" step="0.1" value="1"></div>
+    </div>
+    <div class="toggles">
+      <label><input type="checkbox" id="cS" checked> Streamlines</label>
+      <label><input type="checkbox" id="cP"> Phase lines</label>
+      <label><input type="checkbox" id="cW" checked> w′ shading</label>
+      <label><input type="checkbox" id="cG" checked> Group velocity</label>
+      <label><input type="checkbox" id="cT" checked> Tracers</label>
+    </div>
+    <div class="btns">
+      <button id="bRun" class="on">⏸ Pause flow</button>
+      <button id="bPh">▶ Sweep phase φ</button>
+      <button id="bReset">Reset</button>
+    </div>
+    <div class="warn" id="warn"></div>
+  </div>
+
+  <div class="card">
+    <div class="read" id="read"></div>
+  </div>
+
+  <div class="card">
+    <h2>Equations</h2>
+    <div class="eq">h(x) = h₀ cos(k₀x + φ) <small>mountain (lower boundary)</small></div>
+    <div class="eq">ζ(x,z) = vertical displacement of the streamline that sits at height z in the undisturbed flow</div>
+    <div class="eq">m² = κ² − k₀², &nbsp; κ ≡ N/U₀ <small>stationary-wave dispersion relation: ω = U₀k + ω̂ = 0, ω̂ = −Nk/√(k²+m²)</small></div>
+    <div class="eq">k₀ &lt; κ: &nbsp; ζ = h₀ cos(k₀x + mz + φ) <small>vertically propagating</small></div>
+    <div class="eq">k₀ &gt; κ: &nbsp; ζ = h₀ e<sup>−μz</sup> cos(k₀x + φ), &nbsp; μ = √(k₀² − κ²) <small>evanescent, trapped near the ground</small></div>
+    <div class="eq">w′ = U₀ ∂ζ/∂x, &nbsp; u′ = −U₀ ∂ζ/∂z <small>from steady linearised advection + continuity</small></div>
+    <div class="eq">streamline: z = z₀ + ζ(x, z₀) <small>(linear theory)</small></div>
+    <div class="eq">c<sub>g</sub> = ( U₀ + ∂ω̂/∂k , −∂ω̂/∂m ) = U₀ ( k₀², k₀m ) / κ² <small>ground-relative group velocity</small></div>
+    <h2>With your numbers</h2>
+    <div class="eq" id="eqNum1"></div>
+    <div class="eq" id="eqNum2"></div>
+    <div class="eq" id="eqNum3"></div>
+    <h2>Try this</h2>
+    <ul>
+      <li>Set k₀ well below κ. Which way do the phase lines tilt with height, and which way does c<sub>g</sub> point? Why do they differ from what you'd expect from a purely upward ray?</li>
+      <li>Move k₀ through κ. What happens to m, to c<sub>g,z</sub>, and to the waves aloft? Where does the energy go?</li>
+      <li>Increase h₀ with the wave still propagating. At what value of h₀m do the streamlines start to overturn, and what does that do to u′ + U₀?</li>
+      <li>Compare U₀ vs. κ: does changing U₀ at fixed κ change the wave pattern, or just the speeds? (Remember what N is here.)</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d');
+  const X0=0, X1=16, ZMIN=-1.7, ZMAX=10;
+  const PAD = {l:40, r:10, t:8, b:24};
+  const SC = 0.05;               // km of screen-motion per (m/s · s) at speed 1
+  const st = {U:10,k:0.5,K:1,h:0.3,p:0,s:1,run:true,sweep:false};
+  let W=0,H=0,dpr=1;
+
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+  function setup(){
+    dpr = Math.min(window.devicePixelRatio||1, 2);
+    W = cv.clientWidth;
+    H = Math.round(W * 0.66);
+    cv.style.height = H+'px';
+    cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    off.width = 200; off.height = Math.round(200*(ZMAX-ZMIN)/(X1-X0)*(W-PAD.l-PAD.r)/(H-PAD.t-PAD.b)/ ((W-PAD.l-PAD.r)/(H-PAD.t-PAD.b)) );
+  }
+  const off = document.createElement('canvas');
+
+  // plot rect and mapping (same km scale on both axes)
+  function geom(){
+    const pw=W-PAD.l-PAD.r, ph=H-PAD.t-PAD.b;
+    return {pw,ph};
+  }
+  const sx = x => PAD.l + (x-X0)/(X1-X0)*(W-PAD.l-PAD.r);
+  const sy = z => PAD.t + (ZMAX-z)/(ZMAX-ZMIN)*(H-PAD.t-PAD.b);
+
+  // physics
+  function params(){
+    const {k,K,h,p} = st;
+    const prop = k <= K;
+    const m  = prop ? Math.sqrt(Math.max(0,K*K-k*k)) : 0;
+    const mu = prop ? 0 : Math.sqrt(k*k-K*K);
+    return {k,K,h,p,prop,m,mu};
+  }
+  let P = params();
+  function field(x,z){
+    const {k,h,p,prop,m,mu} = P;
+    if(prop){
+      const a = k*x + m*z + p, s=Math.sin(a);
+      return {z:h*Math.cos(a), zx:-h*k*s, zz:-h*m*s};
+    }else{
+      const e = Math.exp(-mu*z), a=k*x+p;
+      const zeta = h*e*Math.cos(a);
+      return {z:zeta, zx:-h*e*k*Math.sin(a), zz:-mu*zeta};
+    }
+  }
+
+  // tracers
+  const tr = [];
+  function seed(){
+    tr.length=0;
+    for(let i=0;i<90;i++) tr.push({x:X0+Math.random()*(X1-X0), z0:0.25+Math.random()*(ZMAX-0.6)});
+  }
+  // energy packets
+  const rays = [1.2, 5.2, 9.2, 13.2];
+  let packS = [0,3,6,9];
+
+  function draw(){
+    P = params();
+    const c = {ink:css('--ink'), mute:css('--mute'), sky:css('--sky'), line:css('--line'), mtn:css('--mtn'),
+               accent:css('--accent'), crest:css('--crest'), cg:css('--cg'), rule:css('--rule'), up:css('--up'), down:css('--down')};
+    ctx.clearRect(0,0,W,H);
+    const L=PAD.l, T=PAD.t, pw=W-PAD.l-PAD.r, ph=H-PAD.t-PAD.b;
+
+    ctx.save();
+    ctx.beginPath(); ctx.rect(L,T,pw,ph); ctx.clip();
+
+    // w' shading
+    if($('cW').checked){
+      const ow=off.width, oh=off.height=Math.max(10,Math.round(ow*ph/pw));
+      const octx=off.getContext('2d'); const img=octx.createImageData(ow,oh);
+      const [ur,ug,ub]=c.up.split(',').map(Number), [dr,dg,db]=c.down.split(',').map(Number);
+      for(let j=0;j<oh;j++){
+        const z = ZMAX - (j+0.5)/oh*(ZMAX-ZMIN);
+        for(let i=0;i<ow;i++){
+          const x = X0 + (i+0.5)/ow*(X1-X0);
+          const f = field(x,z);
+          const idx=(j*ow+i)*4;
+          const v = P.h>0 ? f.zx/(P.h*P.k) : 0;
+          const a = Math.min(1,Math.abs(v))*0.62;
+          if(v>=0){img.data[idx]=ur;img.data[idx+1]=ug;img.data[idx+2]=ub;}
+          else{img.data[idx]=dr;img.data[idx+1]=dg;img.data[idx+2]=db;}
+          img.data[idx+3]= z < field(x,0).z ? 0 : a*255;
+        }
+      }
+      octx.putImageData(img,0,0);
+      ctx.imageSmoothingEnabled=true;
+      ctx.drawImage(off,L,T,pw,ph);
+    }
+
+    // phase lines
+    if($('cP').checked){
+      ctx.strokeStyle=c.crest; ctx.lineWidth=1.3; ctx.setLineDash([5,4]);
+      const dx = 2*Math.PI/P.k;
+      const nmin=-Math.ceil((P.m*ZMAX)/(2*Math.PI))-2, nmax=Math.ceil((X1*P.k+Math.abs(P.p))/(2*Math.PI))+3;
+      for(let n=nmin;n<=nmax;n++){
+        ctx.beginPath();
+        const zs=[0,ZMAX];
+        zs.forEach((z,i)=>{
+          const x=(2*Math.PI*n - P.p - P.m*z)/P.k;
+          const zz = z + (z===0? P.h*Math.cos(0):0); // crest at ground has zeta=h
+          const Y = z===0 ? P.h : z;
+          if(i===0) ctx.moveTo(sx(x),sy(Y)); else ctx.lineTo(sx(x),sy(Y));
+        });
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+    }
+
+    // streamlines
+    if($('cS').checked){
+      ctx.strokeStyle=c.line; ctx.lineWidth=1.3;
+      const nx=Math.max(120,Math.round(pw/3));
+      for(let z0=0.5; z0<=ZMAX+1.5; z0+=0.5){
+        ctx.beginPath();
+        for(let i=0;i<=nx;i++){
+          const x=X0+(X1-X0)*i/nx;
+          const z=z0+field(x,z0).z;
+          if(i===0) ctx.moveTo(sx(x),sy(z)); else ctx.lineTo(sx(x),sy(z));
+        }
+        ctx.stroke();
+      }
+    }
+
+    // mountain
+    ctx.fillStyle=c.mtn; ctx.beginPath();
+    ctx.moveTo(sx(X0),sy(ZMIN));
+    const nm=Math.max(200,Math.round(pw/2));
+    for(let i=0;i<=nm;i++){const x=X0+(X1-X0)*i/nm; ctx.lineTo(sx(x),sy(field(x,0).z));}
+    ctx.lineTo(sx(X1),sy(ZMIN)); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle=c.ink; ctx.lineWidth=1.6; ctx.beginPath();
+    for(let i=0;i<=nm;i++){const x=X0+(X1-X0)*i/nm; const f=field(x,0).z; if(i===0)ctx.moveTo(sx(x),sy(f)); else ctx.lineTo(sx(x),sy(f));}
+    ctx.stroke();
+
+    // tracers
+    if($('cT').checked){
+      ctx.fillStyle=c.ink;
+      for(const t of tr){
+        const f=field(t.x,t.z0);
+        ctx.beginPath(); ctx.arc(sx(t.x),sy(t.z0+f.z),2.3,0,6.283); ctx.fill();
+      }
+    }
+
+    // group velocity: rays, arrows, packets
+    if($('cG').checked && P.prop && P.m>1e-3){
+      const cgx = st.U*P.k*P.k/(P.K*P.K), cgz = st.U*P.k*P.m/(P.K*P.K);
+      const mag = Math.hypot(cgx,cgz), ux=cgx/mag, uz=cgz/mag;
+      ctx.strokeStyle=c.cg; ctx.fillStyle=c.cg;
+      rays.forEach((xs,ri)=>{
+        const zs = field(xs,0).z;
+        const Lmax = Math.min((ZMAX-zs)/uz, (X1-xs)/ux);
+        ctx.globalAlpha=0.55; ctx.lineWidth=1.2; ctx.setLineDash([2,4]);
+        ctx.beginPath(); ctx.moveTo(sx(xs),sy(zs)); ctx.lineTo(sx(xs+ux*Lmax),sy(zs+uz*Lmax)); ctx.stroke();
+        ctx.setLineDash([]); ctx.globalAlpha=1;
+        // arrow
+        const s0=Math.min(1.6,Lmax*0.3), len=Math.max(0.4,0.1*mag);
+        arrow(xs+ux*s0,zs+uz*s0,xs+ux*(s0+len),zs+uz*(s0+len),2.6);
+        // packet
+        const s=packS[ri]%Lmax;
+        ctx.beginPath(); ctx.arc(sx(xs+ux*s),sy(zs+uz*s),5,0,6.283); ctx.fill();
+        ctx.strokeStyle=c.sky; ctx.lineWidth=1.5; ctx.stroke(); ctx.strokeStyle=c.cg;
+      });
+    }
+    ctx.restore();
+
+    // frame + axes
+    ctx.strokeStyle=c.rule; ctx.lineWidth=1; ctx.strokeRect(L+.5,T+.5,pw-1,ph-1);
+    ctx.fillStyle=c.mute; ctx.font='11px system-ui,sans-serif';
+    ctx.textAlign='center'; ctx.textBaseline='top';
+    for(let x=0;x<=X1;x+=4){ctx.fillText(x,sx(x),H-PAD.b+4);}
+    ctx.fillText('x (km)',L+pw-18,H-PAD.b+13>H-10?H-12:H-PAD.b+13);
+    ctx.textAlign='right'; ctx.textBaseline='middle';
+    for(let z=0;z<=ZMAX;z+=2){ctx.fillText(z,L-5,sy(z));}
+    ctx.save(); ctx.translate(11,T+ph/2); ctx.rotate(-Math.PI/2); ctx.textAlign='center'; ctx.fillText('z (km)',0,0); ctx.restore();
+
+    // wind arrow
+    ctx.strokeStyle=c.ink; ctx.fillStyle=c.ink; ctx.globalAlpha=0.85;
+    ctx.save(); ctx.beginPath(); ctx.rect(L,T,pw,ph); ctx.clip();
+    const wl = 0.12*st.U;
+    arrowPx(L+12, T+16, L+12+ wl/(X1-X0)*pw, T+16, 2.4);
+    ctx.globalAlpha=1; ctx.textAlign='left'; ctx.textBaseline='top'; ctx.font='12px system-ui,sans-serif';
+    ctx.fillText('U₀ = '+st.U.toFixed(1)+' m/s', L+12, T+24);
+    ctx.restore();
+  }
+  function arrow(xa,za,xb,zb,w){ arrowPx(sx(xa),sy(za),sx(xb),sy(zb),w); }
+  function arrowPx(x1,y1,x2,y2,w){
+    ctx.lineWidth=w; ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+    const a=Math.atan2(y2-y1,x2-x1), hl=9;
+    ctx.beginPath(); ctx.moveTo(x2,y2);
+    ctx.lineTo(x2-hl*Math.cos(a-0.4),y2-hl*Math.sin(a-0.4));
+    ctx.lineTo(x2-hl*Math.cos(a+0.4),y2-hl*Math.sin(a+0.4)); ctx.closePath(); ctx.fill();
+  }
+
+  const f2 = (v,d=2)=>v.toFixed(d);
+  function readouts(){
+    const {k,K,h,p,prop,m,mu}=P, U=st.U;
+    $('vU').textContent=f2(U,1)+' m/s';
+    $('vk').textContent=f2(k)+' km⁻¹';
+    $('vK').textContent=f2(K)+' km⁻¹';
+    $('vh').textContent=f2(h)+' km';
+    $('vp').textContent=f2(p)+' rad';
+    $('vs').textContent='×'+f2(st.s,1);
+    const N = K*U/1000;
+    let regime, items=[];
+    const wA = U*h*k, uA = prop ? U*h*m : U*h*mu;
+    if(prop){
+      const cgx=U*k*k/(K*K), cgz=U*k*m/(K*K);
+      const beta = Math.atan2(m,k)*180/Math.PI;
+      regime = Math.abs(k-K)<0.005 ? 'Resonance: k₀ = κ (m = 0)' : 'Propagating: k₀ < κ';
+      items=[
+        ['Regime',regime],
+        ['m (vertical wavenumber)',f2(m)+' km⁻¹'],
+        ['λx / λz',f2(2*Math.PI/k,1)+' / '+(m>1e-3?f2(2*Math.PI/m,1):'∞')+' km'],
+        ['Phase-line tilt from vertical',f2(beta,1)+'° upstream'],
+        ['c_g = (cgx, cgz)','('+f2(cgx,1)+', '+f2(cgz,1)+') m/s'],
+        ['|c_g| / angle above horizontal',f2(Math.hypot(cgx,cgz),1)+' m/s / '+f2(beta,1)+'°'],
+        ['N',f2(N,4)+' s⁻¹'],
+        ['max |w′| / max |u′|',f2(wA,2)+' / '+f2(uA,2)+' m/s'],
+        ['h₀ m (overturning if ≥ 1)',f2(h*m)]
+      ];
+      $('eqNum1').innerHTML='m² = '+f2(K)+'² − '+f2(k)+'² = '+f2(m*m,3)+' &nbsp;⇒&nbsp; m = '+f2(m,3)+' km⁻¹';
+      $('eqNum2').innerHTML='ζ = '+f2(h)+' cos('+f2(k)+'x + '+f2(m)+'z + '+f2(p)+') km';
+      $('eqNum3').innerHTML='c<sub>g</sub> = '+f2(U,1)+'·('+f2(k*k,2)+', '+f2(k*m,2)+') / '+f2(K*K,2)+' = ('+f2(cgx,1)+', '+f2(cgz,1)+') m/s';
+    }else{
+      items=[
+        ['Regime','Evanescent: k₀ > κ'],
+        ['μ (decay rate)',f2(mu)+' km⁻¹'],
+        ['e-folding height',f2(1/mu,2)+' km'],
+        ['λx',f2(2*Math.PI/k,1)+' km'],
+        ['Phase lines','vertical (no tilt)'],
+        ['Vertical energy flux','none: c_g,z not defined'],
+        ['N',f2(N,4)+' s⁻¹'],
+        ['max |w′| at ground',f2(wA,2)+' m/s'],
+        ['h₀ μ (overturning if ≥ 1)',f2(h*mu)]
+      ];
+      $('eqNum1').innerHTML='μ² = '+f2(k)+'² − '+f2(K)+'² = '+f2(mu*mu,3)+' &nbsp;⇒&nbsp; μ = '+f2(mu,3)+' km⁻¹';
+      $('eqNum2').innerHTML='ζ = '+f2(h)+' e<sup>−'+f2(mu)+'z</sup> cos('+f2(k)+'x + '+f2(p)+') km';
+      $('eqNum3').innerHTML='w′ = U₀∂ζ/∂x: amplitude '+f2(U,1)+'·'+f2(h)+'·'+f2(k)+' e<sup>−μz</sup> = '+f2(wA,2)+' e<sup>−μz</sup> m/s';
+    }
+    $('read').innerHTML = items.map(([a,b])=>'<div><span>'+a+'</span><b>'+b+'</b></div>').join('');
+    const crit = prop ? h*m : h*mu;
+    $('warn').textContent = crit>=1 ? 'h₀ m ≥ 1: the linear streamlines overturn here (u′ + U₀ < 0), so linear theory has broken down; treat this picture as qualitative.' : '';
+  }
+
+  // wiring
+  const map = {U:'U',k:'k',K:'K',h:'h',p:'p',s:'s'};
+  Object.keys(map).forEach(id=>{
+    $(id).addEventListener('input',()=>{ st[id]=parseFloat($(id).value); if(id==='p') {} });
+  });
+  ['cS','cP','cW','cG','cT'].forEach(id=>$(id).addEventListener('change',()=>{}));
+  $('bRun').addEventListener('click',()=>{st.run=!st.run; $('bRun').textContent=st.run?'⏸ Pause flow':'▶ Run flow'; $('bRun').classList.toggle('on',st.run);});
+  $('bPh').addEventListener('click',()=>{st.sweep=!st.sweep; $('bPh').textContent=st.sweep?'⏸ Stop phase sweep':'▶ Sweep phase φ'; $('bPh').classList.toggle('on',st.sweep);});
+  $('bReset').addEventListener('click',()=>{
+    const d={U:10,k:0.5,K:1,h:0.3,p:0,s:1};
+    Object.keys(d).forEach(i=>{st[i]=d[i]; $(i).value=d[i];});
+    st.sweep=false; $('bPh').textContent='▶ Sweep phase φ'; $('bPh').classList.remove('on');
+    seed();
+  });
+
+  let last=performance.now();
+  function frame(now){
+    const dt=Math.min(0.05,(now-last)/1000); last=now;
+    P=params();
+    if(st.sweep){ st.p=(st.p+dt*0.8*st.s)%(2*Math.PI); $('p').value=st.p; }
+    if(st.run && st.s>0){
+      for(const t of tr){
+        const f=field(t.x,t.z0);
+        const speed=Math.max(0.05*st.U, st.U - st.U*f.zz);   // U0 + u'
+        t.x += speed*SC*st.s*dt;
+        if(t.x>X1){ t.x=X0; t.z0=0.25+Math.random()*(ZMAX-0.6); }
+      }
+      if(P.prop && P.m>1e-3){
+        const mag=st.U*P.k/P.K;
+        packS=packS.map(s=>s+dt*st.s*mag*SC);
+      }
+    }
+    readouts();
+    draw();
+    requestAnimationFrame(frame);
+  }
+  window.addEventListener('resize',()=>{setup();});
+  setup(); seed();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
